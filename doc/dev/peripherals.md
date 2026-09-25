@@ -249,10 +249,10 @@ ways.
   turns up.
 - **Vendored hooks and two deliberate non-fixes** (the single-flop pad sample,
   the `ug <= 9` typo) are enumerated in the file header — read it before a
-  re-sync. The single-flop sample is the **surviving suspect** for what corrupts
-  a packet in the first place; H7 makes that harmless rather than fixing it, on
-  purpose, because changing the sample shifts the bit timing by 1/8 of a bit and
-  risks enumeration for every device.
+  re-sync. The single-flop sample remains a suspect for the duplicate byte
+  strobe. H8 makes a duplicate strobe harmless by addressing each byte by
+  position. A change to the pad sample would shift bit timing by 1/8 of a bit
+  and risk enumeration for every device.
 
 ## Марсианка mouse
 
@@ -310,6 +310,14 @@ cross-combined by four КМ133ЛА15 NANDs. Sheet 2's connector table is the pin
   synchroniser because `typ` is two bits and 1→2 flips both. With a pad, a
   keyboard or an empty port it contributes 0, so the DE-9 pads behave exactly as
   before; a DE-9 pad on port B and a USB mouse work at once.
+- **A new mouse must send a report before it contributes a word.** Disconnect
+  clears the old buttons, sticky directions and fractional movement. Reports
+  from a keyboard or gamepad do not change the mouse payload toggle. Without
+  this rule, the old mouse's word reappeared on reconnect before the new mouse
+  sent its first report. `sim/mouse`'s `reconnect` leg pins the sequence. The
+  2026-09-25 build uses 9,211 LE and has sys_clk setup +0.275 ns, TNS 0.
+  **Hardware-confirmed 2026-09-25:** the mouse reconnected after detachment
+  and reattachment.
 - **Covox interlock**, at the top level: a poll loop pulses СБРОС, which is
   exactly the "port is being modulated" condition the Covox arms on, so
   `mouse_active` joins `psg_act` (named for TurboSound, but its role is "another
@@ -375,10 +383,9 @@ bits 15:8 = 0 (always)
   rewrites them byte by byte as `rcvct` walks 0→7 (directions at bytes 0/1/3/4,
   face buttons at 5, START/SELECT at 6), spanning ~43 µs ≈ 170 `cpu_clk_n`
   cycles. Sampling them combinationally let the BK read half-decoded frames. The
-  payload is now latched strictly at the report pulse — and after hook H7 that is
-  **load-bearing, not tidiness**: H7 gates the pulse and not the decode, so the
-  wrapper's level outputs are still transiently wrong during a corrupt frame, and
-  latching at the pulse is what makes that invisible.
+  payload is now latched strictly at the report pulse. The wrapper's level
+  outputs change while a frame arrives. Latching at the pulse prevents a BK
+  read from seeing those partial values. The host does not check the CRC.
 - **The other half was a DUPLICATED BYTE in the capture — hook H8, and this is
   the one that was actually wrong.** With nothing pressed, BK bit 6 flickered on
   the board and not on a PC. Every code observed is reproduced *exactly* by
@@ -418,16 +425,14 @@ bits 15:8 = 0 (always)
   release. **Recorded because it is a general trap**: a repeat-agreement filter is
   only valid against *independent* errors, and "it got better" is not evidence
   that a fix was right.
-- **The mouse needed no change, and that is the argument for fixing this at the
-  receive layer.** On the *latching* half it was never exposed: `bk_mouse`
-  already captures `pl_dx`/`pl_dy`/`pl_btn` inside `if (hid_report)`, because
-  `mouse_dx/dy` self-clear the cycle after the pulse and forced the right shape.
+- **The mouse needed no change for the duplicate-strobe fault.** On the
+  *latching* half it was never exposed: `bk_mouse` captures
+  `pl_dx`/`pl_dy`/`pl_btn` at the report pulse, because `mouse_dx/dy` self-clear
+  the cycle after the pulse and require this timing.
   A gamepad's outputs are levels with no such forcing function, which is exactly
-  how the bug got in. On the *corruption* half it was covered for free the moment
-  H7 landed. A per-consumer filter would have had to be written twice — and could
-  not have been written for `mouse_dx/dy` at all, since deltas are **relative**
-  and legitimately differ every frame, so agreement would pass only
-  constant-velocity motion.
+  how the bug got in. H8 fixes the byte capture for both consumers. A
+  per-consumer agreement filter would need two copies and would reject valid
+  mouse movement, because deltas are **relative** and can differ every frame.
 
   Why it surfaced on the pad first is **exposure rate**: a gamepad sends a full
   8-byte report on every poll, ~100 packets per second even sitting idle, while a

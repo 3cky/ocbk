@@ -290,8 +290,8 @@ Cycle accuracy is the whole point. All `make sim` oracles must stay green:
   there is nothing to assert), the single-flop pad sample, and the `ukpstb`
   phase *within* a byte — that last one is genuinely unobservable, the same
   shape of finding as `N_VREG`, so `U12` targets the byte alignment instead.
-- `sim/mouse/run.sh` — the **Марсианка mouse** oracle, **five legs,
-  mutation-tested x13**; `sim/mouse/README.md` carries the pinned contract. The
+- `sim/mouse/run.sh` — the **Марсианка mouse** oracle, **six legs,
+  mutation-tested x14**; `sim/mouse/README.md` carries the pinned contract. The
   one oracle in the tree whose reference is a **schematic** rather than an
   emulator: BkEmu has no mouse and GID's implementation is disavowed by its own
   documentation, so the УВК-01 sheets decide. It asserts the OPPOSITE of GID on

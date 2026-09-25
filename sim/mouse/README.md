@@ -45,6 +45,7 @@ opposite of both:
 | `step` | the encoder-resolution divider: sub-STEP motion latches nothing, the sub-step remainder is kept so two half-steps make a step, and a large delta leaves **no backlog**. |
 | `buttons` | КН1/КН2 are **levels** on bits 5/6, unaffected by СБРОС even while it is asserted — they are plain switches, not in the reset's path. |
 | `gate` | only an enumerated **mouse** contributes: `typ` 0/1/3 all give a zero word, so a pad, a keyboard or an empty port leave the DE-9 joystick word untouched. |
+| `reconnect` | unplug clears the old buttons, directions and fractional movement; a new mouse contributes zero until its first report. Reports from other HID types do not arm it. |
 
 ## The bug this oracle caught
 
@@ -63,6 +64,11 @@ A second, smaller finding: the `~rst_lvl` term originally guarding the latch set
 was **dead code**, because the trailing level clear is a later assignment in the
 same block and always wins — which is exactly the ТМ2's async `R` beating its
 clock. It is gone, so the code no longer implies the clear is conditional.
+
+A later hot-plug review found that the old mouse word reappeared when a new
+mouse enumerated. The type gate hid the word during disconnect, but it did not
+clear the stored state. The `reconnect` leg checks this sequence and verifies
+that a new fractional step starts at zero.
 
 ## What nothing here tests, deliberately
 
@@ -90,8 +96,8 @@ clock. It is gone, so the code no longer implies the clear is conditional.
 
 ## Mutations
 
-13, `K1`–`K13`, each rewriting one property of a **copy** of the real RTL (the
+14, `K1`–`K14`, each rewriting one property of a **copy** of the real RTL (the
 `sim/evnt` idiom) and required to break a named leg: the direction decode and bit
 map (K1–K4), СБРОС polarity/level/bit (K5–K7), the step divider (K8–K9), the
 clock-domain crossing including the capture-on-the-pulse contract (K10–K11), and
-the buttons and `typ` gate (K12–K13).
+the buttons and `typ` gate (K12–K13), and disconnect clearing (K14).

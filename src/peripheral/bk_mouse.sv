@@ -36,11 +36,14 @@ module bk_mouse #(
     // dx/dy must be sampled on the pulse (see the header). The payload is then
     // held until the next report, so the clk side can read it whenever it
     // notices the toggle - no timing relationship to preserve.
+    wire is_mouse = (hid_typ == 2'd2);
     logic signed [7:0] pl_dx = '0, pl_dy = '0;
     logic [7:0]        pl_btn = '0;
     logic              pl_tog = 1'b0;
     always_ff @(posedge usb_clk) begin
-        if (hid_report) begin
+        // Other HID devices share this report pulse. Only a mouse report can
+        // change the mouse payload or its event toggle.
+        if (hid_report && is_mouse) begin
             pl_dx  <= hid_dx;
             pl_dy  <= hid_dy;
             pl_btn <= hid_btn;
@@ -53,7 +56,6 @@ module bk_mouse #(
     // 1 -> 2 flips both at once, so syncing the pair and comparing downstream
     // could decode a skewed 00 or 11 for a cycle. Syncing the single decoded bit
     // cannot go wrong, and costs two flops instead of four.
-    wire        is_mouse = (hid_typ == 2'd2);
     logic [2:0] tog_sr = '0;            // toggle + edge detect
     logic [1:0] typ_sr = '0;
     logic [1:0] rst_sr = '0;            // port_data[RST_BIT], quasi-static
@@ -74,6 +76,7 @@ module bk_mouse #(
     logic signed [9:0] acc_x = '0, acc_y = '0;   // holds |value| < STEP
     logic st_up = 1'b0, st_dn = 1'b0, st_lf = 1'b0, st_rt = 1'b0;
     logic [7:0] btn = '0;
+    logic armed = 1'b0;              // a report arrived for this connection
 
     // Sign-extended through signed intermediates rather than a size cast:
     // Quartus II 11.0 does not take SystemVerilog's 16'(...) form, and a
@@ -94,42 +97,49 @@ module bk_mouse #(
     wire signed [9:0] ny_next = y_step ? (ny[9] ? -ny_rem : ny_rem) : ny;
 
     always_ff @(posedge clk) begin
-        if (step_ev) begin
-            btn <= pl_btn;
-
-            // X: +right, -left.
-            // No ~rst_lvl term on the sets: the trailing level clear below is
-            // a later assignment in the same block and therefore wins, which is
-            // exactly the trigger's async R beating its clock. Gating here too would
-            // be dead code implying the clear was conditional.
-            if (x_step) begin
-                if (!nx[9]) st_rt <= 1'b1;
-                else        st_lf <= 1'b1;
-            end
-            acc_x <= nx_next;
-
-            // Y: HID is +down, so +ny is DOWN and -ny is UP.
-            if (y_step) begin
-                if (!ny[9]) st_dn <= 1'b1;
-                else        st_up <= 1'b1;
-            end
-            acc_y <= ny_next;
-        end
-
-        // Reset is a level and wins over a same-cycle step, exactly as the trigger's
-        // async R does: movement during the reset window is lost, not queued.
-        if (rst_lvl) begin
+        if (!mouse_active) begin
+            // The host clears typ on disconnect. Remove the old device's
+            // buttons, direction latches, and fractional movement.
+            btn <= '0;
+            acc_x <= '0; acc_y <= '0;
             st_up <= 1'b0; st_dn <= 1'b0; st_lf <= 1'b0; st_rt <= 1'b0;
+            armed <= 1'b0;
+        end else begin
+            if (step_ev) begin
+                armed <= 1'b1;
+                btn <= pl_btn;
+
+                // X: +right, -left.
+                // The level clear below wins over a set on the same edge.
+                if (x_step) begin
+                    if (!nx[9]) st_rt <= 1'b1;
+                    else        st_lf <= 1'b1;
+                end
+                acc_x <= nx_next;
+
+                // Y: HID is +down, so +ny is DOWN and -ny is UP.
+                if (y_step) begin
+                    if (!ny[9]) st_dn <= 1'b1;
+                    else        st_up <= 1'b1;
+                end
+                acc_y <= ny_next;
+            end
+
+            // Reset wins over a step on the same edge. Movement during the
+            // reset interval is lost.
+            if (rst_lvl) begin
+                st_up <= 1'b0; st_dn <= 1'b0; st_lf <= 1'b0; st_rt <= 1'b0;
+            end
         end
     end
 
     // ---- the read word ----------------------------------------------------
-    // Gated on a mouse actually being enumerated, so with no mouse (or a pad,
-    // or nothing) this contributes 0 and the DE-9 joystick word is untouched.
+    // Do not publish the previous connection's state. The first report from
+    // this mouse arms the word. Other HID types contribute zero.
     // Upper byte 0: there is one USB port, so this is always "player 1".
     always_comb begin
         mouse_word = 16'h0000;
-        if (mouse_active) begin
+        if (mouse_active && armed) begin
             mouse_word[0] = st_up;
             mouse_word[1] = st_rt;
             mouse_word[2] = st_dn;

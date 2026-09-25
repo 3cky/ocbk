@@ -240,6 +240,33 @@ module bk_mouse_tb;
             report(2*STEP, 0, 8'h00);
             ck(mouse_word[RT] === 1'b1, "typ=2 contributes");
         end
+        // ==================================================================
+        "reconnect": begin
+            $display("=== leg reconnect: old state stays hidden ===");
+            release_rst();
+            report(STEP-1, 2*STEP, 8'h01);
+            ck(mouse_word[KN1] && mouse_word[DN],
+               "first mouse has a button and a direction");
+            ck(!mouse_word[RT], "first mouse keeps a fractional X step");
+
+            hid_typ = 2'd0;
+            repeat (8) @(posedge clk);
+            ck(mouse_word == 16'h0000, "disconnect hides the first mouse");
+            report(2*STEP, 0, 8'h03);
+            hid_typ = 2'd2;
+            repeat (8) @(posedge clk);
+            ck(mouse_active && mouse_word == 16'h0000,
+               "reconnect stays clear before a mouse report");
+
+            report(1, 0, 8'h00);
+            ck(mouse_word == 16'h0000,
+               "first new report has no old button, direction, or remainder");
+            report(STEP-1, 0, 8'h02);
+            ck(mouse_word[RT] && mouse_word[KN2],
+               "new reports produce movement and buttons");
+            ck(!mouse_word[DN] && !mouse_word[KN1],
+               "old direction and button stay clear");
+        end
         default: begin
             $display("unknown leg %0s", leg); errors = errors + 1;
         end

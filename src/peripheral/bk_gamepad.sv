@@ -25,8 +25,9 @@
 // The payload is LATCHED AT THE REPORT PULSE, like the mouse's - game_* are
 // levels only BETWEEN reports; while one is arriving the wrapper rewrites them
 // byte by byte, so sampling them freely reads half-decoded frames. That was half
-// of the board bug of 2026-08-16; the other half was corrupted packets being
-// trusted, fixed at the source by hook H7 (CRC16) in usb_hid_host.v.
+// of the board bug of 2026-08-16. Hook H8 in usb_hid_host.v fixes the other
+// half: a duplicate byte strobe used to shift the captured report. The host
+// does not check the packet CRC.
 //
 // Once latched the payload is quasi-static (it moves at the ~10 ms poll rate),
 // so a plain 2-FF sync per bit carries it across - no toggle handshake needed,
@@ -75,7 +76,7 @@ module bk_gamepad (
     // byte as rcvct walks 0->7 (directions cleared and re-set at bytes 0/1/3/4,
     // face buttons at 5, START/SELECT at 6), spanning ~43 us - about 170
     // cpu_clk_n cycles.
-    logic [7:0] pl_hold = 8'h00;    // the last CRC-valid frame's payload
+    logic [7:0] pl_hold = 8'h00;    // the last completed report's payload
     logic       armed   = 1'b0;
 
     always_ff @(posedge usb_clk) begin

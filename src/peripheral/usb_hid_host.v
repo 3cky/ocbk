@@ -481,8 +481,8 @@ module ukp #(parameter MS_TICKS = 12001) (
     // later byte lands one slot late. That was confirmed with a sticky
     // signature on the LEDs - byte 6 goes non-zero, which is only reachable by
     // a one-byte-late shift, with no re-enumeration and byte 2 still clean.
-    // The bit stream itself is fine (CRC16, hook H7, passes), so it is purely a
-    // capture fault.
+    // A temporary CRC16 check passed on the board. The shipped host has no
+    // CRC check. The duplicate strobe is a byte-capture fault.
     //
     // bitadr is authoritative: the strobe for payload byte i is always at
     // bitadr == 28 + 8i, so bitadr[6:3] == 3 + i. Addressing the byte by that

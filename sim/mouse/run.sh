@@ -3,7 +3,7 @@
 # Марсианка mouse oracle: src/peripheral/bk_mouse.sv, a USB HID mouse presented
 # as the BK's УВК-01 "Марсианка" on 0177714.
 #
-# FIVE LEGS:
+# SIX LEGS:
 #   sticky   Each direction latches on movement and HOLDS until СБРОС - the four
 #            walked independently, since the bit map is the error surface here
 #            exactly as the U,D,L,R -> U,R,D,L remap is in sim/joystick. Includes
@@ -22,6 +22,8 @@
 #   gate     Only an enumerated MOUSE contributes: typ 0/1/3 all give a zero
 #            word, so a pad, a keyboard or an empty port leave the DE-9 joystick
 #            word untouched.
+#   reconnect  Disconnect clears the old mouse state. Reconnect publishes no
+#            word until a new mouse report arrives.
 #
 # THE BUG THIS ORACLE ALREADY CAUGHT, since it is the interesting part of the
 # design. The first version carried a multi-step accumulator backlog (clamped at
@@ -47,7 +49,7 @@
 #
 # --mutate  rewrites one property of a COPY of the real RTL (the sim/evnt idiom -
 #           no inline replica to drift) and requires the named leg to break.
-#           13 mutations, K1-K13.
+#           14 mutations, K1-K14.
 #
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -67,7 +69,7 @@ pass() { vvp -n "$1" "+leg=$2" | grep -q '^COSIM PASS$'; }
 
 if [ "$MODE" != "--mutate" ]; then
     build "$SP/m.vvp" "$DUT"
-    for leg in sticky reset step buttons gate; do
+    for leg in sticky reset step buttons gate reconnect; do
         echo "=== leg $leg ==="
         pass "$SP/m.vvp" "$leg" || { echo "mouse oracle: FAIL ($leg)"; exit 1; }
     done
@@ -100,16 +102,17 @@ run_mut K3  sticky  's/mouse_word\[1\] = st_rt;/mouse_word[1] = st_dn;/'        
 run_mut K4  sticky  's/mouse_word\[3\] = st_lf;/mouse_word[3] = st_up;/'              || fails=1
 # --- СБРОС: polarity and level-ness ---
 run_mut K5  reset   's/wire rst_lvl = ~rst_sr\[1\];/wire rst_lvl = rst_sr[1];/'       || fails=1
-run_mut K6  reset   's/^        if (rst_lvl) begin/        if (1'"'"'b0) begin/'       || fails=1
+run_mut K6  reset   's/^            if (rst_lvl) begin/            if (1'"'"'b0) begin/' || fails=1
 run_mut K7  reset   's/rst_sr <= {rst_sr\[0\], port_data\[RST_BIT\]};/rst_sr <= {rst_sr[0], port_data[RST_BIT+1]};/' || fails=1
 # --- the step divider ---
 run_mut K8  step    's/wire       x_step = (nx_mag >= STEP);/wire       x_step = (nx_mag >= 1);/' || fails=1
 run_mut K9  step    's/wire signed \[9:0\] nx_next = x_step ? (nx\[9\] ? -nx_rem : nx_rem) : nx;/wire signed [9:0] nx_next = x_step ? (nx[9] ? -nx_rem : nx_rem) : 10'"'"'sd0;/' || fails=1
 # --- the CDC ---
-run_mut K10 sticky  's/^        if (hid_report) begin/        if (1'"'"'b1) begin/'    || fails=1
+run_mut K10 sticky  's/^        if (hid_report \&\& is_mouse) begin/        if (is_mouse) begin/' || fails=1
 run_mut K11 step    's/wire step_ev  = tog_sr\[2\] \^ tog_sr\[1\];/wire step_ev  = tog_sr[2] \& tog_sr[1];/' || fails=1
 # --- buttons and the typ gate ---
 run_mut K12 buttons 's/            btn <= pl_btn;/            btn <= rst_lvl ? 8'"'"'h00 : pl_btn;/' || fails=1
-run_mut K13 gate    's/wire        is_mouse = (hid_typ == 2.d2);/wire        is_mouse = (hid_typ == 2'"'"'d3);/' || fails=1
+run_mut K13 gate    's/wire is_mouse = (hid_typ == 2.d2);/wire is_mouse = (hid_typ == 2'"'"'d3);/' || fails=1
+run_mut K14 reconnect 's/^        if (!mouse_active) begin/        if (1'"'"'b0) begin/' || fails=1
 
 [ "$fails" = 0 ] && echo "mouse mutations: PASS" || { echo "mouse mutations: FAIL"; exit 1; }
