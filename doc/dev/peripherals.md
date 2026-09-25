@@ -496,10 +496,6 @@ traced pin-by-pin from `doc/bk0011m.sch`, the FPGA pin assignment, the RPLY /
 D8:B topology, the D11 input-synchroniser rule, the termination values and the
 defect list for `src/bus/qbus_slot.sv`.
 
-Two corrections to what this section used to say, kept here so they are not
-re-derived: the seam is still `src/bus/qbus_slot.sv` at `SLOT_ENABLE=0`, but its
-top-level instance also leaves **every physical port unconnected**, so it
-synthesises away entirely — and the "needs an external 5V↔3.3V level-shifter"
-claim was **wrong**. The board drives real 5 V MSX cartridges off bare FPGA pins
-with `PCI_IO ON` (the clamp diode), exactly as the joystick ports above already
-do.
+The bridge is live: `ocbk_top` instantiates `qbus_slot` with `SLOT_ENABLE=1`
+and connects its physical ports. DIP 7 disables the slot; DIP 8 enables the
+internal SMK512 emulation and disables the slot.

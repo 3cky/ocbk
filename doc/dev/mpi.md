@@ -790,7 +790,7 @@ ad_n       = slot_rd ? pSltAd : Z           // the bridge drives ad_n INWARD
 
 ### Still missing (phase 2)
 
-The old stub's defect list. Items 1–4 are **fixed** in the rewrite; 5–7 remain.
+The old stub's defect list. Items 1–3 are **fixed** in the rewrite; 4–5 remain.
 
 1. ~~**Address setup is lost.**~~ FIXED. The stub's
    `drive_ad = sync_n ? 1'b0 : din_n` released AD whenever SYNC was deasserted,
@@ -808,9 +808,6 @@ The old stub's defect list. Items 1–4 are **fixed** in the rewrite; 5–7 rema
 4. **No DMR/SACK/DMGI/DMGO arbitration** — `pin_dmgi_n` is hard-tied `1'b1` and
    `dmgo_n` is unconsumed, so a DMA-capable module has no path.
 5. **No VIRQ/IAKO chain.** `bk_kbd014` has no IAKO output, which XT3.A24 needs.
-6. **PIN_153 collision.** XT3's `~RESET` lands on the pin `ocbk_top` already uses
-   for `pSltRst_n`, the reset button, declared `input logic`. Sharing it as an
-   input is right; driving INIT/RESET outward would need it to become `inout`.
 
 The daisy-chain signals (IAKI/IAKO/DMR/DMGO/SACK) are all wired in copper on the
 adapter — they are missing only in RTL.

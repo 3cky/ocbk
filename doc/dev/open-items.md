@@ -49,7 +49,12 @@ budget arithmetic in `bk_audio`'s slot-map comment — at 12288 the sum would be
 from x15 to x12 to pay for it.
 
 **The margin, before anything else**
-- **sys_clk setup is +0.254 ns, TNS 0 — met, and BOOT-CONFIRMED 2026-08-02.**
+
+- **The latest saved fit (2026-09-11) has sys_clk setup +0.417 ns, TNS 0.**
+  Its worst path is `mem_mapper|rom_vec[7] → cpu_sdram_dp|addr_o[18]`.
+  See `ocbk.sta.rpt` and the current envelope in `AGENTS.md` before an increment.
+- **The Phase-13 joystick fit had sys_clk setup +0.254 ns, TNS 0, and was
+  BOOT-CONFIRMED 2026-08-02.**
   The chase that "had not had to
   happen yet" through Phase 12 **happened with the joysticks**, and it landed on
   the worst possible cone: +23 LE / +12 pins re-placed the fitter into
@@ -57,12 +62,12 @@ from x15 to x12 to pay for it.
   no-boot cone. Cured structurally with the `wait_zero` flop (the compare moved
   out of an I/O-ring register's enable cone and onto the counter's load path) —
   the full trace, the general rule and the cycle-identity proof are in
-  [gotchas.md](gotchas.md). The critical path is now
+  [gotchas.md](gotchas.md). At that fit, the critical path was
   `va_037_sync|A[13] → mem_mapper|ext7_w` at +0.254 with **zero clock skew**,
   i.e. ordinary logic-to-logic, and `sdram_ctrl` is off the top-5 entirely.
   The chronic pre-existing cones (`ram_init|filling → sdram_arbiter|cmd_addr[*]`,
   `mem_mapper|mon_en → cpu_sdram_dp|addr_o[*]`) did not surface this time.
-  **The next increment still starts here**, and the two documented cures remain:
+  Two structural remedies recorded at the time remain useful:
   re-register the quasi-static high-fanout selector (`fill_active`) locally —
   note it shifts the port-0 handover by a cycle, so it needs `sim/raminit` re-run
   and a boot check, not a drive-by edit — and, more generally, get compares out
@@ -374,4 +379,3 @@ from x15 to x12 to pay for it.
   judder mild for BK content.
 - **An optional slow MONITOR tape-load cosim oracle** — tape is
   hardware-confirmed and unit-oracled, but nothing simulates a whole load.
-
