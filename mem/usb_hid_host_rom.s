@@ -20,8 +20,9 @@
 ;   0000:3825  wMaxPacketSize 6, Report ID prefix        - button 1 stuck on,
 ;                                                          both axes dead
 ;
-; All three are bInterfaceSubClass 1 (Boot Interface), so all three are required
-; to honour this request and to send the fixed 3-byte report afterwards. The
+; All three are bInterfaceSubClass 1 (Boot Interface), so all three must honour
+; this request. The first 3 bytes must use the boot layout. A mouse can append
+; up to 5 device-specific bytes; total boot report length can be 3 to 8. The
 ; same fix, byte-identical CRC16 included, is upstream in the m1nl fork
 ; (commit 64d83ce).
 ;

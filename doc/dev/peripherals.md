@@ -225,6 +225,26 @@ ways.
   Keyboards hid the problem because their descriptors nearly always *do* match
   boot layout. The same fix, with the byte-identical CRC16, is upstream in the
   m1nl fork (commit `64d83ce`).
+- **`10c4:0005` does not change its report layout in boot protocol (measured
+  2026-09-25).** Both it and the working `0000:3825` are low-speed HID boot
+  mice on endpoint 1. On a Linux host, both ACK `SET_PROTOCOL(0)` and return 0
+  from `GET_PROTOCOL`. The working mouse then sends three-byte boot reports
+  `[buttons, X8, Y8]`. The `10c4:0005` mouse still sends six bytes:
+  `[buttons, X16_lo, X16_hi, Y16_lo, Y16_hi, wheel]`, exactly the layout of its
+  report descriptor (five buttons, signed 16-bit X/Y). Captured while moving:
+  `00 04 00 ff ff 00` means X = +4, Y = -1. The wrapper's fixed boot offsets
+  take byte 1 as X and byte 2 as Y, so they read +4 and 0. Horizontal movement
+  works while vertical movement is lost; negative X can also leak into vertical
+  movement because its high byte is `ff`. The working `0000:3825` advertises a
+  different report layout (Report ID, packed 12-bit axes) but sends the boot
+  layout after the switch. The `10c4:0005` device's boot-protocol response
+  is therefore false advertising: its **third byte is X's high byte, not Y**.
+  The six-byte length alone is not a violation. HID 1.11 Appendix B permits up
+  to eight bytes in a boot mouse report, but requires the first three to keep
+  the boot layout. A host-side control transfer proves only that the request
+  was accepted; it cannot prove
+  the FPGA's transaction completed on this mouse. Supporting it in ocbk would
+  need a device-specific decode or a general report-descriptor parser.
 - **F1's status stage is unrolled, three attempts, never a `bnak` loop.** `nak`
   is set by *any* handshake PID: it samples the first PID bit, which is 0 for
   ACK/NAK/STALL and 1 for DATA0/DATA1, so the host cannot tell a STALL from a
