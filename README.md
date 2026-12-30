@@ -1,5 +1,7 @@
 # ocbk - BK-0010 / BK-0011M on the OneChipBook
 
+**English** | [Русский](README_ru.md)
+
 Alternative firmware that turns the OneChipBook FPGA laptop (Altera Cyclone I
 EP1C12Q240C8) into a Soviet **Elektronika BK-0010(-01)** or **BK-0011M** -
 the PDP-11-class home computers built around the 1801VM1 CPU. It runs the real
@@ -36,7 +38,8 @@ Everything below is confirmed running on the device.
 - **Reset button** - warm-restarts the machine with memory intact, like a real
   BK's reset. Also how you switch models.
 - **MPI slot** - the expansion connector for real BK hardware, such as a
-  floppy controller or an MSTD module.
+  floppy controller or an MSTD module, via the
+  [ocbk-mpi](https://github.com/3cky/ocbk-mpi) cartridge slot adapter.
 
 ## Controls
 
@@ -129,6 +132,18 @@ insert the card first, *then* reset.
 With DIP 8 on and no card, the BIOS reports no drive and drops to its own
 command line - the same as a real SMK with nothing attached. Switch DIP 8 off
 and reset for a plain machine.
+
+### MPI slot
+
+To connect real BK expansion hardware (such as an SMK512, a floppy controller
+or an MSTD module), use the **[ocbk-mpi](https://github.com/3cky/ocbk-mpi)**
+passive cartridge slot adapter, which converts the OneChipBook's MSX slot to
+the BK's SNP58-64 MPI connector (KiCad project, Gerbers and 3D-printable
+enclosure models are in that repository).
+
+Make sure **DIP 7** and **DIP 8** are off so the MPI slot is active and not
+overridden by the emulated SMK512. Turn **DIP 7** on and press reset to ignore
+a plugged-in module without physically unplugging it.
 
 ## Building and flashing
 
